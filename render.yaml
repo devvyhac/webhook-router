@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: webhook-router
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python webhook_forwarder.py
+    healthCheckPath: /health
+    envVars:
+      - key: WEBHOOK_FORWARD_TARGETS
+        value: https://paysplit-9juz.onrender.com/api/v1/webhooks/payments

@@ -6,14 +6,15 @@ event, unchanged, to every target. Paystack signs the raw body, so the bytes and
 `x-paystack-signature` header are forwarded untouched and each project verifies the
 signature itself. The forwarder never needs the secret key.
 
-Run (from the repo root, with the project venv):
-    .venv/bin/python webhook_forwarder.py                       # PaySplit only
+Run locally (from the repo root, with the project venv):
+    .venv/bin/python webhook_forwarder.py                       # default targets
     .venv/bin/python webhook_forwarder.py --target http://localhost:8001/api/v1/webhooks/payments
 
 Targets come from, in order: --target flags, WEBHOOK_FORWARD_TARGETS (comma-separated,
-read from the environment or .env), then the PaySplit default below.
-Then run `ngrok http 9000` and set the Paystack webhook URL to
-`https://<ngrok-host>/webhooks/paystack`.
+read from the environment or .env), then the development defaults below.
+For local testing, run `ngrok http 9000` and set the Paystack webhook URL to
+`https://<ngrok-host>/api/v1/webhooks/payments`. On Render, use the same path on
+your service's public URL.
 """
 
 from __future__ import annotations
@@ -28,7 +29,10 @@ import httpx
 import uvicorn
 from fastapi import FastAPI, Request
 
-DEFAULT_TARGETS = ["http://localhost:8000/api/v1/webhooks/payments", "https://paysplit-9juz.onrender.com/api/v1/webhooks/payments"]
+DEFAULT_TARGETS = [
+    "http://localhost:8000/api/v1/webhooks/payments",
+    "https://paysplit-9juz.onrender.com/api/v1/webhooks/payments",
+]
 SIGNATURE_HEADER = "x-paystack-signature"
 ATTEMPTS = 3
 TIMEOUT_SECONDS = 10.0
@@ -106,12 +110,12 @@ def create_app(targets: list[str]) -> FastAPI:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--target", action="append", help="webhook URL to forward to (repeatable)")
-    parser.add_argument("--port", type=int, default=9000)
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "9000")))
+    parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     targets = resolve_targets(args.target)
-    logger.info("Forwarding POST /webhooks/paystack to: %s", ", ".join(targets))
+    logger.info("Forwarding POST /api/v1/webhooks/payments to: %s", ", ".join(targets))
     uvicorn.run(create_app(targets), host=args.host, port=args.port, log_level="warning")
 
 
